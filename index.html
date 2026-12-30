@@ -246,6 +246,20 @@
       padding: 4px 0 0;
       cursor: pointer;
     }
+    .list-total {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      padding: 12px 14px;
+      background: #fdf2f8;
+      border: 1px solid #fbcfe8;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #831843;
+    }
+    .list-total .lt-val { font-size: 18px; color: #9d174d; }
     .footer-actions {
       text-align: center;
       margin-top: 8px;
@@ -352,6 +366,10 @@
         <button class="chip" data-filter="outro">Outras pessoas</button>
       </div>
       <div id="lista"></div>
+      <div id="listaTotal" class="list-total hidden">
+        <span id="listaTotalLabel">Total</span>
+        <span class="lt-val" id="listaTotalVal">R$ 0,00</span>
+      </div>
     </div>
 
     <div class="footer-actions">
@@ -569,10 +587,16 @@
         .sort((a, b) => b.data.localeCompare(a.data) || b.id - a.id);
 
       const listaEl = document.getElementById("lista");
+      const listaTotalEl = document.getElementById("listaTotal");
+      const listaTotalLabel = document.getElementById("listaTotalLabel");
+      const listaTotalVal = document.getElementById("listaTotalVal");
+
       if (!filtrados.length) {
         listaEl.innerHTML = `<div class="empty">Nenhum gasto registrado neste filtro.</div>`;
+        listaTotalEl.classList.add("hidden");
         return;
       }
+
       listaEl.innerHTML = filtrados.map((g) => {
         const dataBr = g.data.split("-").reverse().join("/");
         return `
@@ -593,6 +617,17 @@
           </div>
         `;
       }).join("");
+
+      const somaFiltro = filtrados.reduce((s, g) => s + g.valor, 0);
+      const nomesFiltro = {
+        todos: "Total (Todos)",
+        credito: "Total no Crédito",
+        debito: "Total no Débito",
+        outro: "Total (Outras pessoas)"
+      };
+      listaTotalLabel.textContent = nomesFiltro[currentFilter] || "Total";
+      listaTotalVal.textContent = fmt(somaFiltro);
+      listaTotalEl.classList.remove("hidden");
     }
 
     render();
