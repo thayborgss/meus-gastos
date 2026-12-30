@@ -9,7 +9,6 @@
   <meta name="apple-mobile-web-app-title" content="Meus Gastos" />
   <meta name="theme-color" content="#ec4899" />
 
-  <!-- Ícone de $ rosa para aba do navegador e Tela de Início do iPhone -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23ec4899'/%3E%3Ctext x='90' y='125' font-family='Arial, sans-serif' font-size='110' font-weight='bold' text-anchor='middle' fill='%23ffffff'%3E%24%3C/text%3E%3C/svg%3E" />
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23ec4899'/%3E%3Ctext x='90' y='125' font-family='Arial, sans-serif' font-size='110' font-weight='bold' text-anchor='middle' fill='%23ffffff'%3E%24%3C/text%3E%3C/svg%3E" />
 
@@ -39,7 +38,6 @@
     }
     .container { max-width: 480px; margin: 0 auto; }
 
-    /* Tela de Senha (PIN) */
     #lockScreen {
       position: fixed;
       inset: 0;
@@ -148,7 +146,7 @@
 
     h2 { font-size: 16px; margin: 0 0 12px; color: #831843; }
     label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; font-weight: 500; }
-    input[type="text"], input[type="number"], input[type="date"], select {
+    input[type="text"], input[type="number"], input[type="date"], input[type="url"], select {
       width: 100%;
       padding: 11px 12px;
       border: 1px solid #fbcfe8;
@@ -266,8 +264,11 @@
     }
     .list-total .lt-val { font-size: 18px; color: #9d174d; }
     .footer-actions {
-      text-align: center;
-      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+      margin-top: 12px;
     }
     .btn-link {
       border: none;
@@ -277,12 +278,18 @@
       text-decoration: underline;
       cursor: pointer;
     }
+    .sync-status {
+      font-size: 12px;
+      color: var(--debito);
+      font-weight: 600;
+      text-align: center;
+      margin-top: 6px;
+    }
     .empty { text-align: center; color: var(--muted); font-size: 14px; padding: 20px 0; }
     .hidden { display: none; }
   </style>
 </head>
 <body>
-  <!-- Tela de bloqueio por senha -->
   <div id="lockScreen">
     <div class="lock-icon">$</div>
     <div class="lock-title" id="lockTitle">Meus Gastos</div>
@@ -385,6 +392,7 @@
       <input type="date" id="data" />
 
       <button class="btn-primary" id="btnSalvar">Adicionar gasto</button>
+      <div class="sync-status hidden" id="syncStatus"></div>
     </div>
 
     <div class="card">
@@ -406,12 +414,14 @@
 
     <div class="footer-actions">
       <button class="btn-link" id="btnChangePin">Trocar senha do aplicativo</button>
+      <button class="btn-link" id="btnConfigSheets">Configurar Google Sheets (Opcional)</button>
     </div>
   </div>
 
   <script>
     const STORAGE_KEY = "meus_gastos_v1";
     const PIN_KEY = "meus_gastos_pin";
+    const SHEETS_KEY = "meus_gastos_sheets_url";
 
     // Lógica da senha (PIN)
     const lockScreen = document.getElementById("lockScreen");
@@ -466,6 +476,49 @@
         initLock();
       }
     });
+
+    // Configuração opcional do Google Sheets (só funciona no celular de quem colar o link)
+    document.getElementById("btnConfigSheets").addEventListener("click", () => {
+      const atual = localStorage.getItem(SHEETS_KEY) || "";
+      const nova = prompt(
+        "Cole o link da implantação do Google Apps Script (termina em /exec).\nDeixe em branco para desativar:",
+        atual
+      );
+      if (nova !== null) {
+        const limpo = nova.trim();
+        if (limpo) {
+          localStorage.setItem(SHEETS_KEY, limpo);
+          alert("Sincronização ativada! Todos os novos gastos lançados neste celular serão enviados para a sua planilha.");
+        } else {
+          localStorage.removeItem(SHEETS_KEY);
+          alert("Sincronização com Google Sheets desativada neste celular.");
+        }
+      }
+    });
+
+    function enviarParaSheets(payload) {
+      const url = localStorage.getItem(SHEETS_KEY);
+      if (!url) return;
+
+      const statusEl = document.getElementById("syncStatus");
+      statusEl.textContent = "Enviando para a planilha...";
+      statusEl.classList.remove("hidden");
+
+      fetch(url, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      })
+        .then(() => {
+          statusEl.textContent = "✓ Enviado para o Google Sheets";
+          setTimeout(() => statusEl.classList.add("hidden"), 3000);
+        })
+        .catch(() => {
+          statusEl.textContent = "Salvo no celular (erro ao enviar à planilha)";
+          setTimeout(() => statusEl.classList.add("hidden"), 4000);
+        });
+    }
 
     initLock();
 
@@ -568,7 +621,7 @@
       const [y, m, d] = data.split("-").map(Number);
 
       if (freqSelecionada === "fixa") {
-        gastos.push({
+        const novo = {
           id: baseId,
           valor,
           descricao,
@@ -578,6 +631,16 @@
           pessoa,
           data,
           fixa: true
+        };
+        gastos.push(novo);
+        enviarParaSheets({
+          data: data.split("-").reverse().join("/"),
+          descricao,
+          valor: valor.toFixed(2).replace(".", ","),
+          tipo: tipoSelecionado === "credito" ? "Crédito" : "Débito",
+          cartao,
+          pessoa,
+          categoria: "Fixa mensal"
         });
       } else {
         const parcelas = parseInt(document.getElementById("parcelas").value, 10) || 1;
@@ -585,11 +648,12 @@
         for (let i = 0; i < parcelas; i++) {
           const dt = new Date(y, m - 1 + i, Math.min(d, 28));
           const dataParc = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+          const descFinal = parcelas > 1 ? `${descricao} (${i + 1}/${parcelas})` : descricao;
           gastos.push({
             id: baseId + i,
             groupId: parcelas > 1 ? baseId : null,
             valor: valorParcela,
-            descricao: parcelas > 1 ? `${descricao} (${i + 1}/${parcelas})` : descricao,
+            descricao: descFinal,
             tipo: tipoSelecionado,
             cartao,
             quem: quemSelecionado,
@@ -597,6 +661,15 @@
             data: dataParc,
             fixa: false,
             parcelada: parcelas > 1
+          });
+          enviarParaSheets({
+            data: dataParc.split("-").reverse().join("/"),
+            descricao: descFinal,
+            valor: valorParcela.toFixed(2).replace(".", ","),
+            tipo: tipoSelecionado === "credito" ? "Crédito" : "Débito",
+            cartao,
+            pessoa,
+            categoria: parcelas > 1 ? "Parcelado" : "Único"
           });
         }
       }
@@ -640,7 +713,6 @@
       const mk = monthKey(currentDate);
       document.getElementById("monthLabel").textContent = currentDate.toLocaleDateString("pt-BR", { month: "short", year: "numeric" });
 
-      // Inclui gastos do mês selecionado + dívidas fixas criadas neste mês ou em meses anteriores
       const doMes = gastos.filter((g) => {
         if (g.fixa) {
           return g.data.slice(0, 7) <= mk;
