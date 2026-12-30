@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Meus Gastos</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Meus Gastos" />
+  <meta name="theme-color" content="#007aff" />
+  <style>
+    :root {
+      --bg: #f2f2f7;
+      --card: #ffffff;
+      --text: #1c1c1e;
+      --muted: #6e6e73;
+      --accent: #007aff;
+      --credito: #5856d6;
+      --debito: #34c759;
+      --outros: #ff9500;
+      --danger: #ff3b30;
+      --border: #e5e5ea;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 32px);
+    }
+    .container { max-width: 480px; margin: 0 auto; }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 0 12px;
+    }
+    h1 { font-size: 26px; margin: 0; letter-spacing: -0.5px; }
+    .month-nav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--card);
+      padding: 6px 10px;
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    .month-nav button {
+      border: none;
+      background: transparent;
+      font-size: 18px;
+      color: var(--accent);
+      cursor: pointer;
+      padding: 2px 6px;
+    }
+    .month-nav span { font-size: 14px; font-weight: 600; min-width: 82px; text-align: center; text-transform: capitalize; }
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+    }
+    .total-box { text-align: center; padding: 8px 0 14px; border-bottom: 1px solid var(--border); }
+    .total-label { font-size: 13px; color: var(--muted); }
+    .total-value { font-size: 34px; font-weight: 700; margin-top: 4px; letter-spacing: -0.8px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+    .stat {
+      background: #f9f9fb;
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .stat-label { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .stat-val { font-size: 18px; font-weight: 700; margin-top: 4px; }
+    .mini-list { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; font-size: 13px; }
+    .mini-row { display: flex; justify-content: space-between; padding: 4px 0; }
+    .mini-row span:first-child { color: var(--muted); }
+    .mini-row strong { font-weight: 600; }
+
+    h2 { font-size: 16px; margin: 0 0 12px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; font-weight: 500; }
+    input[type="text"], input[type="number"], input[type="date"], select {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 16px;
+      background: #fff;
+      color: var(--text);
+    }
+    .seg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--bg);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .seg button {
+      border: none;
+      background: transparent;
+      padding: 9px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .seg button.active {
+      background: #fff;
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    .btn-primary {
+      width: 100%;
+      margin-top: 14px;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .filters {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+    }
+    .chip {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--text);
+      color: #fff;
+      border-color: var(--text);
+    }
+    .expense-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+      gap: 10px;
+    }
+    .expense-item:last-child { border-bottom: none; }
+    .exp-title { font-size: 15px; font-weight: 600; }
+    .exp-meta { font-size: 12px; color: var(--muted); margin-top: 3px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .badge {
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #fff;
+    }
+    .b-credito { background: var(--credito); }
+    .b-debito { background: var(--debito); }
+    .b-outros { background: var(--outros); }
+    .exp-right { text-align: right; flex-shrink: 0; }
+    .exp-val { font-size: 16px; font-weight: 700; }
+    .btn-del {
+      border: none;
+      background: transparent;
+      color: var(--danger);
+      font-size: 12px;
+      padding: 4px 0 0;
+      cursor: pointer;
+    }
+    .empty { text-align: center; color: var(--muted); font-size: 14px; padding: 20px 0; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Meus Gastos</h1>
+      <div class="month-nav">
+        <button id="prevMonth" aria-label="Mês anterior">‹</button>
+        <span id="monthLabel"></span>
+        <button id="nextMonth" aria-label="Próximo mês">›</button>
+      </div>
+    </header>
+
+    <div class="card">
+      <div class="total-box">
+        <div class="total-label">Total gasto no mês</div>
+        <div class="total-value" id="totalGeral">R$ 0,00</div>
+      </div>
+      <div class="grid-2">
+        <div class="stat">
+          <div class="stat-label"><span class="dot" style="background:var(--credito)"></span>Crédito</div>
+          <div class="stat-val" id="totalCredito">R$ 0,00</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label"><span class="dot" style="background:var(--debito)"></span>Débito</div>
+          <div class="stat-val" id="totalDebito">R$ 0,00</div>
+        </div>
+      </div>
+      <div class="mini-list" id="resumoOutrosBox"></div>
+      <div class="mini-list" id="resumoCartoesBox"></div>
+    </div>
+
+    <div class="card">
+      <h2>Novo gasto</h2>
+      <label for="valor">Valor (R$)</label>
+      <input type="number" id="valor" step="0.01" inputmode="decimal" placeholder="Ex: 5,00" />
+
+      <label for="descricao">Descrição</label>
+      <input type="text" id="descricao" placeholder="Ex: Café, Uber, Mercado..." />
+
+      <label>Forma de pagamento</label>
+      <div class="seg" id="tipoSeg">
+        <button type="button" data-val="credito" class="active">Crédito</button
