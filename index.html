@@ -223,4 +223,227 @@
 
       <label>Forma de pagamento</label>
       <div class="seg" id="tipoSeg">
-        <button type="button" data-val="credito" class="active">Crédito</button
+        <button type="button" data-val="credito" class="active">Crédito</button>
+        <button type="button" data-val="debito">Débito</button>
+      </div>
+
+      <label for="cartao">Cartão / Banco</label>
+      <select id="cartao">
+        <option value="Nubank">Nubank</option>
+        <option value="Itaú">Itaú</option>
+        <option value="Bradesco">Bradesco</option>
+        <option value="Inter">Inter</option>
+        <option value="Santander">Santander</option>
+        <option value="Outro">Outro cartão...</option>
+      </select>
+      <input type="text" id="cartaoOutro" class="hidden" style="margin-top:8px" placeholder="Digite o nome do cartão/banco" />
+
+      <label>Quem usou o cartão?</label>
+      <div class="seg" id="quemSeg">
+        <button type="button" data-val="eu" class="active">Eu</button>
+        <button type="button" data-val="outro">Outra pessoa</button>
+      </div>
+      <div id="nomePessoaBox" class="hidden">
+        <label for="nomePessoa">Nome da pessoa</label>
+        <input type="text" id="nomePessoa" placeholder="Ex: Mãe, João, Ana..." />
+      </div>
+
+      <label for="data">Data</label>
+      <input type="date" id="data" />
+
+      <button class="btn-primary" id="btnSalvar">Adicionar gasto</button>
+    </div>
+
+    <div class="card">
+      <h2>Histórico do mês</h2>
+      <div class="filters" id="filters">
+        <button class="chip active" data-filter="todos">Todos</button>
+        <button class="chip" data-filter="credito">Crédito</button>
+        <button class="chip" data-filter="debito">Débito</button>
+        <button class="chip" data-filter="outro">Outras pessoas</button>
+      </div>
+      <div id="lista"></div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "meus_gastos_v1";
+    let gastos = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    let currentDate = new Date();
+    let currentFilter = "todos";
+    let tipoSelecionado = "credito";
+    let quemSelecionado = "eu";
+
+    const fmt = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    const monthKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+
+    const todayStr = () => {
+      const t = new Date();
+      return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+    };
+    document.getElementById("data").value = todayStr();
+
+    document.querySelectorAll("#tipoSeg button").forEach((b) => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll("#tipoSeg button").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        tipoSelecionado = b.dataset.val;
+      });
+    });
+
+    document.querySelectorAll("#quemSeg button").forEach((b) => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll("#quemSeg button").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        quemSelecionado = b.dataset.val;
+        document.getElementById("nomePessoaBox").classList.toggle("hidden", quemSelecionado !== "outro");
+      });
+    });
+
+    document.getElementById("cartao").addEventListener("change", (e) => {
+      document.getElementById("cartaoOutro").classList.toggle("hidden", e.target.value !== "Outro");
+    });
+
+    document.getElementById("prevMonth").addEventListener("click", () => {
+      currentDate.setMonth(currentDate.getMonth() - 1);
+      render();
+    });
+    document.getElementById("nextMonth").addEventListener("click", () => {
+      currentDate.setMonth(currentDate.getMonth() + 1);
+      render();
+    });
+
+    document.querySelectorAll("#filters .chip").forEach((c) => {
+      c.addEventListener("click", () => {
+        document.querySelectorAll("#filters .chip").forEach((x) => x.classList.remove("active"));
+        c.classList.add("active");
+        currentFilter = c.dataset.filter;
+        render();
+      });
+    });
+
+    document.getElementById("btnSalvar").addEventListener("click", () => {
+      const valor = parseFloat(String(document.getElementById("valor").value).replace(",", "."));
+      if (isNaN(valor) || valor <= 0) {
+        alert("Digite um valor válido.");
+        return;
+      }
+      const descricao = document.getElementById("descricao").value.trim() || "Gasto sem descrição";
+      const cartaoSel = document.getElementById("cartao").value;
+      const cartao = cartaoSel === "Outro"
+        ? (document.getElementById("cartaoOutro").value.trim() || "Outro cartão")
+        : cartaoSel;
+      const data = document.getElementById("data").value || todayStr();
+      const pessoa = quemSelecionado === "outro"
+        ? (document.getElementById("nomePessoa").value.trim() || "Outra pessoa")
+        : "Eu";
+
+      gastos.push({
+        id: Date.now(),
+        valor,
+        descricao,
+        tipo: tipoSelecionado,
+        cartao,
+        quem: quemSelecionado,
+        pessoa,
+        data
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(gastos));
+
+      document.getElementById("valor").value = "";
+      document.getElementById("descricao").value = "";
+      document.getElementById("nomePessoa").value = "";
+
+      const [y, m] = data.split("-").map(Number);
+      currentDate = new Date(y, m - 1, 1);
+      render();
+    });
+
+    function remover(id) {
+      if (!confirm("Deseja apagar este gasto?")) return;
+      gastos = gastos.filter((g) => g.id !== id);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(gastos));
+      render();
+    }
+
+    function render() {
+      const mk = monthKey(currentDate);
+      document.getElementById("monthLabel").textContent = currentDate.toLocaleDateString("pt-BR", { month: "short", year: "numeric" });
+
+      const doMes = gastos.filter((g) => g.data.startsWith(mk));
+      const total = doMes.reduce((s, g) => s + g.valor, 0);
+      const credito = doMes.filter((g) => g.tipo === "credito").reduce((s, g) => s + g.valor, 0);
+      const debito = doMes.filter((g) => g.tipo === "debito").reduce((s, g) => s + g.valor, 0);
+
+      document.getElementById("totalGeral").textContent = fmt(total);
+      document.getElementById("totalCredito").textContent = fmt(credito);
+      document.getElementById("totalDebito").textContent = fmt(debito);
+
+      const porPessoa = {};
+      doMes.filter((g) => g.quem === "outro").forEach((g) => {
+        porPessoa[g.pessoa] = (porPessoa[g.pessoa] || 0) + g.valor;
+      });
+      const outrosBox = document.getElementById("resumoOutrosBox");
+      const pessoasKeys = Object.keys(porPessoa);
+      if (pessoasKeys.length) {
+        outrosBox.classList.remove("hidden");
+        outrosBox.innerHTML = `<div style="font-weight:600;margin-bottom:4px;color:var(--outros)">Gastos de outras pessoas</div>` +
+          pessoasKeys.map((p) => `<div class="mini-row"><span>${p}</span><strong>${fmt(porPessoa[p])}</strong></div>`).join("");
+      } else {
+        outrosBox.classList.add("hidden");
+      }
+
+      const porCartao = {};
+      doMes.forEach((g) => {
+        porCartao[g.cartao] = (porCartao[g.cartao] || 0) + g.valor;
+      });
+      const cartoesBox = document.getElementById("resumoCartoesBox");
+      const cartoesKeys = Object.keys(porCartao);
+      if (cartoesKeys.length) {
+        cartoesBox.classList.remove("hidden");
+        cartoesBox.innerHTML = `<div style="font-weight:600;margin-bottom:4px">Por cartão / banco</div>` +
+          cartoesKeys.map((c) => `<div class="mini-row"><span>${c}</span><strong>${fmt(porCartao[c])}</strong></div>`).join("");
+      } else {
+        cartoesBox.classList.add("hidden");
+      }
+
+      const filtrados = doMes
+        .filter((g) => {
+          if (currentFilter === "credito") return g.tipo === "credito";
+          if (currentFilter === "debito") return g.tipo === "debito";
+          if (currentFilter === "outro") return g.quem === "outro";
+          return true;
+        })
+        .sort((a, b) => b.data.localeCompare(a.data) || b.id - a.id);
+
+      const listaEl = document.getElementById("lista");
+      if (!filtrados.length) {
+        listaEl.innerHTML = `<div class="empty">Nenhum gasto registrado neste filtro.</div>`;
+        return;
+      }
+      listaEl.innerHTML = filtrados.map((g) => {
+        const dataBr = g.data.split("-").reverse().join("/");
+        return `
+          <div class="expense-item">
+            <div>
+              <div class="exp-title">${g.descricao}</div>
+              <div class="exp-meta">
+                <span class="badge ${g.tipo === "credito" ? "b-credito" : "b-debito"}">${g.tipo === "credito" ? "Crédito" : "Débito"}</span>
+                ${g.quem === "outro" ? `<span class="badge b-outros">${g.pessoa}</span>` : ""}
+                <span>${g.cartao}</span>
+                <span>• ${dataBr}</span>
+              </div>
+            </div>
+            <div class="exp-right">
+              <div class="exp-val">${fmt(g.valor)}</div>
+              <button class="btn-del" onclick="remover(${g.id})">Apagar</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    render();
+  </script>
+</body>
+</html>
